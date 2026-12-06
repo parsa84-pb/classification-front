@@ -1,155 +1,160 @@
 import React from "react";
 import {
-  HashRouter,
-  Routes,
-  Route,
+  BrowserRouter,
   Link,
-  Navigate,
-  useNavigate,
+  Route,
+  Routes,
   useLocation,
 } from "react-router-dom";
-import { Layout, Menu, message } from "antd";
-import HomePage from "./pages/HomePage";
-import GalleryPage from "./pages/GalleryPage";
+import { Badge, ConfigProvider, Layout, Menu, Space, Typography } from "antd";
+import {
+  DeploymentUnitOutlined,
+  HistoryOutlined,
+  RadarChartOutlined,
+} from "@ant-design/icons";
+import ServerStatusBanner from "./components/ServerStatusBanner";
+import { useServerHealth } from "./hooks/useServerHealth";
 import DetailPage from "./pages/DetailPage";
-import VideoGalleryPage from "./pages/VideoGalleryPage";
-import LoginPage from "./pages/LoginPage";
-import RegisterPage from "./pages/RegisterPage";
+import GalleryPage from "./pages/GalleryPage";
+import HomePage from "./pages/HomePage";
 
 const { Header, Content, Footer } = Layout;
+const { Text } = Typography;
 
-function ProtectedRoute({ children }) {
-  const token = localStorage.getItem("access_token");
-  if (!token) {
-    return <Navigate to="/login" replace />;
-  }
-  return children;
-}
-
-function NavigationHeader() {
-  const navigate = useNavigate();
+const AppShell = () => {
   const location = useLocation();
-  const username = localStorage.getItem("username");
-  const isAuthenticated = !!localStorage.getItem("access_token");
+  const { status, healthData, retryCount, retryNow } = useServerHealth();
 
-  const handleLogout = () => {
-    localStorage.clear();
-    message.success("Logged out successfully");
-    navigate("/login");
-  };
+  const selectedKey =
+    location.pathname.startsWith("/gallery") ||
+    location.pathname.startsWith("/analysis") ||
+    location.pathname.startsWith("/frame")
+      ? "gallery"
+      : "home";
 
-  const getSelectedKey = () => {
-    if (location.pathname === "/") return "1";
-    if (location.pathname === "/video-library") return "2";
-    if (location.pathname === "/gallery") return "3";
-    return "";
-  };
+  const menuItems = [
+    {
+      key: "home",
+      icon: <RadarChartOutlined />,
+      label: <Link to="/">Classifier</Link>,
+    },
+    {
+      key: "gallery",
+      icon: <HistoryOutlined />,
+      label: <Link to="/gallery">History Gallery</Link>,
+    },
+  ];
 
-  const menuItems = isAuthenticated
-    ? [
-        { key: "1", label: <Link to="/">Process Workspace</Link> },
-        { key: "2", label: <Link to="/video-library">Video Library</Link> },
-        { key: "3", label: <Link to="/gallery">Frames Gallery</Link> },
-        {
-          key: "4",
-          label: <span style={{ color: "#ff4d4f" }}>Logout ({username})</span>,
-          onClick: handleLogout,
-          style: { marginLeft: "auto" },
-        },
-      ]
-    : [];
+  const badgeStatus =
+    status === "ready"
+      ? "success"
+      : status === "offline"
+        ? "error"
+        : "processing";
+  const statusLabel =
+    status === "ready"
+      ? healthData?.models_loaded
+        ? "Models Ready"
+        : "Warming Models"
+      : status === "offline"
+        ? "Offline"
+        : "Waking Space";
 
   return (
-    <Header style={{ display: "flex", alignItems: "center" }}>
-      <div
+    <Layout style={{ minHeight: "100vh", background: "#f8fafc" }}>
+      <Header
         style={{
-          color: "white",
-          fontWeight: "bold",
-          marginRight: "40px",
-          fontSize: "18px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0 24px",
+          background: "#0f172a",
+          position: "sticky",
+          top: 0,
+          zIndex: 100,
         }}
       >
-        🧠 Video AI Classifier
-      </div>
-      {isAuthenticated && (
-        <Menu
-          theme="dark"
-          mode="horizontal"
-          selectedKeys={[getSelectedKey()]}
-          items={menuItems}
-          style={{ flex: 1 }}
-        />
-      )}
-    </Header>
+        <Space size={24} style={{ flex: 1, minWidth: 0 }}>
+          <Link
+            to="/"
+            style={{
+              color: "#fff",
+              fontWeight: 700,
+              fontSize: 17,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              whiteSpace: "nowrap",
+            }}
+          >
+            <DeploymentUnitOutlined
+              style={{ color: "#818cf8", fontSize: 20 }}
+            />
+            <span>VisionEnsemble AI</span>
+          </Link>
+
+          <Menu
+            theme="dark"
+            mode="horizontal"
+            selectedKeys={[selectedKey]}
+            items={menuItems}
+            style={{ background: "transparent", borderBottom: "none", flex: 1 }}
+          />
+        </Space>
+
+        <Space size={8} style={{ whiteSpace: "nowrap" }}>
+          <Badge status={badgeStatus} />
+          <Text style={{ color: "#cbd5e1", fontSize: 13 }}>{statusLabel}</Text>
+        </Space>
+      </Header>
+
+      <Content style={{ padding: "24px 20px" }}>
+        <div style={{ maxWidth: 1180, margin: "0 auto" }}>
+          <ServerStatusBanner
+            status={status}
+            healthData={healthData}
+            retryCount={retryCount}
+            onRetry={retryNow}
+          />
+        </div>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/gallery" element={<GalleryPage />} />
+          <Route path="/analysis/:recordId" element={<DetailPage />} />
+          <Route path="/frame/:frameId" element={<DetailPage />} />
+        </Routes>
+      </Content>
+
+      <Footer
+        style={{
+          textAlign: "center",
+          color: "#64748b",
+          background: "transparent",
+        }}
+      >
+        Multimodal AI Classifier · PyTorch Ensemble on Hugging Face Spaces +
+        Neon Postgres & Object Storage
+      </Footer>
+    </Layout>
   );
-}
+};
 
 function App() {
   return (
-    <HashRouter>
-      <Layout style={{ minHeight: "100vh" }}>
-        <NavigationHeader />
-
-        <Content style={{ padding: "0 50px", marginTop: "24px" }}>
-          <div
-            style={{
-              background: "#fff",
-              padding: "24px",
-              minHeight: "380px",
-              borderRadius: "8px",
-            }}
-          >
-            <Routes>
-              {/* Public Routes */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-
-              {/* Protected Routes */}
-              <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <HomePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/video-library"
-                element={
-                  <ProtectedRoute>
-                    <VideoGalleryPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/gallery"
-                element={
-                  <ProtectedRoute>
-                    <GalleryPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/frame/:frameId"
-                element={
-                  <ProtectedRoute>
-                    <DetailPage />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Fallback Route */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </div>
-        </Content>
-
-        <Footer style={{ textAlign: "center" }}>
-          Video Classification Project ©2026 Powered by Django & PyTorch
-          Ensemble
-        </Footer>
-      </Layout>
-    </HashRouter>
+    <ConfigProvider
+      theme={{
+        token: {
+          colorPrimary: "#4f46e5",
+          borderRadius: 10,
+          fontFamily:
+            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+        },
+      }}
+    >
+      <BrowserRouter>
+        <AppShell />
+      </BrowserRouter>
+    </ConfigProvider>
   );
 }
 
